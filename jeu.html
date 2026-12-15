@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- VERSION 5 -->
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>La Douane</title>
@@ -19,7 +20,7 @@ html,body{position:fixed;inset:0;margin:0;background:#0b0b14;overflow:hidden;ove
 <div id="bar">
 <div class="r"><button data-c="accept" style="background:#27ae60">✔ Accepter</button><button data-c="refuse" style="background:#e0782d">✖ Refuser</button><button data-c="prison" style="background:#c9303a">⛓ Prison</button><button data-c="skip">⏭ Suivant</button><button data-c="auto" id="ab">AUTO : non</button></div>
 <div class="r"><button data-c="word" data-v="67" style="background:#7a4fd0">67</button><button data-c="word" data-v="alo" style="background:#7a4fd0">Alo doudou</button><button data-c="word" data-v="huss" style="background:#7a4fd0">Huss huss</button><button data-c="ask">💬 Dire…</button><button data-c="mus">🎵 Sons</button></div>
-<div class="r"><button data-c="rose">🌹 test</button><button data-c="donut">🍩 test</button><button data-c="more">👤 +habitant</button><button data-c="stopmus" style="background:#7a2230">■ Stop son</button><button data-c="bar">☰ Cacher</button></div>
+<div class="r"><button class="tst" data-c="rose">🌹 test</button><button class="tst" data-c="donut">🍩 test</button><button class="tst" data-c="more">👤 +habitant</button><button data-c="stopmus" style="background:#7a2230">■ Stop son</button><button data-c="bar">☰ Cacher</button></div>
 </div>
 <button id="tg" data-c="bar">☰</button>
 <div id="mus" hidden></div><input id="fi" type="file" accept="audio/*,video/*" multiple hidden>
@@ -34,7 +35,7 @@ html,body{position:fixed;inset:0;margin:0;background:#0b0b14;overflow:hidden;ove
 // Réglages : ?titre=LA DOUANE&douanier=pseudo
 const $ = id => document.getElementById(id), P = new URLSearchParams(location.search);
 const CFG = { douanier: P.get('douanier') || 'ton_pseudo', titre: (P.get('titre') || 'LA DOUANE').toUpperCase() };
-const S = { hab: 0, ref: 0, pri: 0, q: [], ch: null, t: 0, dt: .016, gap: 1, fill: 0, chat: [], thx: null, dance: 0, say: null, word: null, auto: false, bar: 0, conf: [], nudge: 0 };
+const S = { hab: 0, ref: 0, pri: 0, q: [], ch: null, t: 0, dt: .016, gap: 1, fill: 0, chat: [], thx: null, dance: 0, say: null, word: null, auto: false, bar: 0, conf: [], nudge: 0, tt: false };
 const rnd = a => a[Math.random() * a.length | 0];
 const NAMES = ['lea.75','karim_92','tomtom','ines.b','yanis.x','ninadu13','maxime59','sofia_','eli.off','noah.k','zoe.2020','adam_dz'];
 const MOTIFS = ['Je viens voir ma famille pour Noël', 'Je livre un cadeau au Père Noël', 'Je cherche du travail', 'Je vous aime svp', 'Je veux juste faire du bruit', 'Je viens voler les cadeaux', 'Laissez-moi rentrer stp', 'Je suis perdu', 'Je suis de bonne humeur'];
@@ -235,7 +236,7 @@ function update(dt) {
   if (S.dance <= 0) S.pm = false;
   if (S.dance > 0) { S.dance -= dt; if (Math.random() < .7) S.conf.push({ x: Math.random() * 540, y: -10, v: 90 + Math.random() * 130, c: rnd(['#ff5a5a', '#ffd93d', '#5ae08a', '#5ab4ff', '#ff7ad9']) }); }
   S.conf.forEach(p => p.y += p.v * dt); S.conf = S.conf.filter(p => p.y < 970);
-  S.fill -= dt; if (S.fill <= 0 && S.q.length < 2) { S.q.push(mkE('@' + rnd(NAMES), rnd(MOTIFS))); S.fill = live ? 8 : 4; }
+  S.fill -= dt; if (S.fill <= 0 && S.q.length < 2 && !live) { S.q.push(mkE('@' + rnd(NAMES), rnd(MOTIFS))); S.fill = 4; }
   S.q.forEach((e, i) => { const tz = Math.max(slotZ(i), -42), d = tz - e.z; e.z += Math.sign(d) * Math.min(Math.abs(d), 6 * dt); if (i < VIS) ensure(e); else drop(e); if (e.car) e.car.position.set(LANE, 0, e.z); });
   const c = S.ch;
   if (!c) { S.gap -= dt; if (S.gap <= 0 && S.q.length) { S.ch = S.q.shift(); S.ch.ph = 'in'; ensure(S.ch); } }
@@ -259,12 +260,14 @@ function update(dt) {
 
 /* ---------- événements du live (serveur) + démo ---------- */
 let ws, live = false;
+// Quand le serveur est connecté : plus de faux viewers ni de boutons de test
+function setLive(v) { live = v; document.querySelectorAll('.tst').forEach(b => b.style.display = v ? 'none' : ''); }
 function connect() {
   if (!/^https?:$/.test(location.protocol) || !location.host) return;
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host);
-  ws.onopen = () => { live = true; setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 25000); };
-  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.t === 'chat') onChat(d.u, d.m); else if (d.t === 'gift') onGift(d.u, d.name, d.n); };
-  ws.onclose = () => { live = false; setTimeout(connect, 3000); };
+  ws.onopen = () => { setLive(true); setInterval(() => { try { ws.send('ping'); } catch (e) {} }, 25000); };
+  ws.onmessage = e => { const d = JSON.parse(e.data); if (d.t === 'chat') onChat(d.u, d.m); else if (d.t === 'gift') onGift(d.u, d.name, d.n); else if (d.t === 'status') S.tt = !!d.ok; };
+  ws.onclose = () => { setLive(false); S.tt = false; setTimeout(connect, 3000); };
 }
 connect();
 setInterval(() => { if (live || document.hidden) return; if (Math.random() < .5 && S.q.length < 8) onChat(rnd(NAMES) + (Math.random() * 99 | 0), rnd(MOTIFS)); }, 2500); // démo : seulement de faux messages, jamais de faux cadeaux
@@ -289,6 +292,7 @@ function hud() {
   // tampon
   if (S.ch && S.ch.stamp) { const a = scr(LANE, 1.6, S.ch.z), col = S.ch.ph === 'ok' ? '#27ae60' : '#e0292b'; g.save(); g.translate(a.x, a.y); g.rotate(-.2); rr(-85, -26, 170, 52, 8, 'rgba(255,255,255,.85)', col, 6); tx(S.ch.stamp, 0, 0, 26, col, 'center'); g.restore(); }
   // chat
+  tx(S.tt ? '● TikTok connecté' : live ? '○ Serveur OK, live TikTok pas détecté' : '○ Mode démo (faux viewers)', 14, 690, 11, S.tt ? '#2e9d57' : '#c98a00');
   rr(8, 700, 524, 190, 14, 'rgba(22,26,48,.82)');
   S.chat.forEach((m, i) => { const y = 722 + i * 34; tx('@' + cut(m.u, 120, 13), 22, y, 13, '#9db4ff'); g.font = '700 16px system-ui,sans-serif'; let t = m.m; while (g.measureText(t).width > 340 && t.length > 3) t = t.slice(0, -2); g.fillStyle = '#fff'; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(t, 160, y); });
   if (!S.chat.length) tx('Le chat apparaît ici', 270, 795, 15, '#8892b8', 'center');
